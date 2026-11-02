@@ -40,7 +40,7 @@ describe("probePersonalSpaceCapability", () => {
       wwwAuthenticate: "DPoP error=insufficient_scope",
     });
     expect(authenticatedFetch).toHaveBeenCalledWith(
-      "/xrpc/com.atproto.space.listSpaces?type=com.example.private&did=did%3Aplc%3Aalice",
+      "/xrpc/com.atproto.space.listSpaces?spaceType=com.example.private&did=did%3Aplc%3Aalice",
       { method: "GET" },
     );
   });

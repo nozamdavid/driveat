@@ -19,7 +19,7 @@ export async function probePersonalSpaceCapability(
   spaceType: string,
   ownerDid: string,
 ): Promise<PersonalSpaceCapability> {
-  const query = new URLSearchParams({ type: spaceType, did: ownerDid });
+  const query = new URLSearchParams({ spaceType, did: ownerDid });
   const response = await authenticatedFetch(
     `/xrpc/com.atproto.space.listSpaces?${query.toString()}`,
     { method: "GET" },

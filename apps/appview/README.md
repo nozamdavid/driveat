@@ -2,8 +2,10 @@
 
 This Cloudflare Worker is the experimental authenticated proxy for permissioned Space images. It
 exchanges a browser-obtained, single-use delegation token for an application-held Space credential,
-then uses that credential and a Worker-owned P-256 DPoP key to fetch a mapped blob from its author's
-PDS. Browser OAuth tokens and OAuth DPoP keys are never sent to the Worker.
+then uses that credential and a Worker-owned P-256 key to fetch a mapped blob from its author's
+PDS. Each credential is bound to a fresh `did:key`; blob requests carry RFC 9421 HTTP Message
+Signatures over `Authorization: Atproto-Space-Credential …` and `Atproto-Space-Audience` (the author's
+DID). Browser OAuth tokens and OAuth DPoP keys are never sent to the Worker.
 
 This first test build intentionally has no shared image cache. Every request is authorized before
 the opaque media mapping is read, the upstream is derived from DID documents, and a successful blob
@@ -79,8 +81,17 @@ curl -sS -X POST "$GATEWAY/v1/spaces/credential" \
 curl -sS "$GATEWAY/media/$MEDIA_ID" -H "Authorization: Bearer $SESSION" --output photo.jpg
 ```
 
-Both credential exchange and blob fetch retry one DPoP nonce challenge with a newly signed proof.
-For an app-gated Space, include `clientAttestation` in the credential bootstrap body.
+The Worker resolves the authority's `#atproto_pds` service and sends `space`, `credentialKid`,
+`delegationToken`, and any `clientAttestation` in the credential-exchange JSON body. The response
+must contain a JWT credential bound to the requested key and Space with a valid expiration.
+Credentials default to ten minutes and cannot exceed one hour. The browser renews its gateway
+session thirty seconds before expiry, exchanging a fresh delegation token each time. The Worker
+deletes the stored private key when its credential expires.
+
+For an app-gated Space, include `clientAttestation` in the credential bootstrap body. After upgrading
+from the DPoP-based Space alpha, reload the web app to bootstrap a newly bound credential. Deploy
+the web app and Worker together against a PDS implementing the updated
+[Spaces proposal](https://github.com/bluesky-social/proposals/blob/main/0016-permissioned-data/README.md).
 
 ## Deploy
 
@@ -89,7 +100,7 @@ Create the two secrets and deploy; never place either value in `wrangler.jsonc`.
 ```sh
 pnpm --filter @atgallery/appview exec wrangler secret put ATGALLERY_ADMIN_TOKEN
 pnpm --filter @atgallery/appview exec wrangler secret put ATGALLERY_SESSION_SECRET
-pnpm --filter @atgallery/appview deploy
+pnpm --filter @atgallery/appview run deploy
 ```
 
 The Worker is alpha-protocol-specific. The admin mapping and test-session endpoints remain only as a

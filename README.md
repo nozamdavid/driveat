@@ -39,14 +39,25 @@ The web app implements OAuth through AT Protocol's localhost client. Without an 
 No client secret, app registration, or deployed metadata document is needed for this loopback flow. The PDS must support AT Protocol's optional localhost client exception. Browser credentials are stored by the official OAuth client in IndexedDB and are revoked when the user disconnects.
 
 When `NEXT_PUBLIC_ATGALLERY_MEDIA_GATEWAY_URL` is configured, the browser uses OAuth only to obtain a
-single-use delegation token. The Worker exchanges it for its own short-lived, DPoP-bound Space
-credential. Previews and explicit downloads then use opaque Worker media routes rather than PDS blob
+single-use delegation token. The Worker exchanges it for its own short-lived Space credential,
+bound to a fresh P-256 `did:key`. It signs blob requests with HTTP Message Signatures over the
+credential and the author's DID. Previews and explicit downloads use opaque Worker media routes rather than PDS blob
 URLs. Existing sessions must disconnect and reconnect once to approve the required Space `read`
 permission.
 
-To exercise gallery permissions, set `NEXT_PUBLIC_ATGALLERY_NSID_AUTHORITY` to a controlled reverse-domain authority, restart the development server, disconnect any existing identity-only session, and reconnect. The generated Space type and collection Lexicons must be published under that authority before an authorization server can resolve and approve the request. After login, the UI performs a read-only `com.atproto.space.listSpaces` probe and discovers the user's personal Library Space. If none exists, the user may explicitly create a stable `library` Space. Creation uses an owner-only member-list policy and never runs automatically.
+To exercise gallery permissions, set `NEXT_PUBLIC_ATGALLERY_NSID_AUTHORITY` to a controlled reverse-domain authority, restart the development server, disconnect any existing identity-only session, and reconnect. The generated Space type and collection Lexicons must be published under that authority before an authorization server can resolve and approve the request. After login, the UI performs a read-only `com.atproto.space.listSpaces` probe and discovers the user's personal Library Space. If none exists, the user may explicitly create a stable `library` Space using the owner-only `com.atproto.personalspace.policy` policy.
 
-The project pins the matching `0.0.0-spaces-alpha-20260818163953` AT Protocol SDK. Space discovery and user-triggered setup are implemented, but the UI keeps them gated until the chosen authority's experimental Lexicons are published. Private gallery record and blob writes remain disabled until that gate is satisfied.
+The project pins the matching `0.0.0-spaces-alpha-20261029171913` AT Protocol SDK and follows
+[proposal 0016](https://github.com/bluesky-social/proposals/blob/main/0016-permissioned-data/README.md)
+as checked on 2026-11-02. Discovery and creation use `spaceType`; creation goes through
+`com.atproto.space.createSpace`. Space discovery and user-triggered setup are implemented, but the UI keeps them gated until the chosen authority's experimental Lexicons are published. Private gallery record and blob writes remain disabled until that gate is satisfied.
+
+Deploy the web app and media Worker together against a PDS implementing this draft. Reload open
+clients after upgrading to obtain a credential using the new key binding. The browser renews its
+gateway session before expiry using a fresh delegation token; credentials default to ten minutes
+and have a maximum lifetime of one hour. OAuth requests to the user's PDS continue to use DPoP.
+Existing Library URIs are preserved. An older alpha Space whose policy the upgraded PDS no longer
+supports may need migration by the PDS operator.
 
 Once a configured personal Space is ready, the authenticated view accepts one private image at a time. It validates the file signature and 25 MiB limit, generates a metadata-stripped WebP preview, checks transfer-event records for the rolling quota, uploads both blobs, and atomically creates the private media and transfer records. The resulting debug panel shows record/blob CIDs, authenticated `getBlob` URLs, and an authenticated [PDSls](https://pdsls.dev/) Space-record link. These are debugging references, not public media URLs.
 

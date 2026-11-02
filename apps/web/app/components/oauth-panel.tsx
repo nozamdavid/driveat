@@ -17,6 +17,7 @@ import { clearLibrarySnapshots } from "../../lib/library-snapshot";
 import { clearCachedTransferEvents } from "../../lib/transfer-quota";
 import {
   connectMediaGateway,
+  maintainMediaGatewayAccess,
   resolveMediaGatewayUrl,
   type MediaGatewayAccess,
 } from "../../lib/media-gateway";
@@ -227,29 +228,31 @@ export function OAuthPanel() {
     }
 
     updateGatewayState(undefined, undefined);
-    void connectMediaGateway({
+    const stopRenewal = maintainMediaGatewayAccess(() => connectMediaGateway({
       baseUrl: gatewayUrl,
       delegationClient: view.session.fetchHandler.bind(view.session),
       repo: view.session.did,
       space: displayedPersonalSpace.uri,
-    })
-      .then((access) => {
+    }), {
+      onAccess: (access) => {
         if (active) {
           setMediaGatewayAccess(access);
           setGatewayError(undefined);
         }
-      })
-      .catch((error: unknown) => {
+      },
+      onError: (error: unknown) => {
         const message = errorMessage(error, "Failed to connect to media gateway.");
         console.error("Failed to connect to media gateway:", error);
         if (active) {
-          setMediaGatewayAccess(undefined);
+          setMediaGatewayAccess((access) => access && Date.parse(access.expiresAt) > Date.now() ? access : undefined);
           setGatewayError(message);
         }
-      });
+      },
+    });
 
     return () => {
       active = false;
+      stopRenewal();
     };
   }, [displayedPersonalSpace, view]);
 
@@ -276,7 +279,7 @@ export function OAuthPanel() {
       }
 
       const created = await createPersonalLibrarySpace(
-        agent.com.atproto.simplespace,
+        agent.com.atproto.space,
         oauthPermissionConfiguration.personalSpaceType,
       );
       setPersonalSpace({ status: "ready", uri: created.uri });

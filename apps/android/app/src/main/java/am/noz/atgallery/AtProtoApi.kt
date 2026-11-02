@@ -121,7 +121,7 @@ class AtProtoApi(private val context: Context) {
   }
 
   private suspend fun personalSpace(session: OAuthSession): String {
-    val url = Uri.parse("${session.resourceServer}/xrpc/com.atproto.space.listSpaces").buildUpon().appendQueryParameter("type", AtProtoConfig.PERSONAL_LIBRARY).appendQueryParameter("did", session.did).appendQueryParameter("limit", "100").build().toString()
+    val url = Uri.parse("${session.resourceServer}/xrpc/com.atproto.space.listSpaces").buildUpon().appendQueryParameter("spaceType", AtProtoConfig.PERSONAL_LIBRARY).appendQueryParameter("did", session.did).appendQueryParameter("limit", "100").build().toString()
     val json = getJson(url)
     val spaces = json.optJSONArray("spaces") ?: JSONArray()
     require(spaces.length() == 1) { if (spaces.length() == 0) "Create the personal Library Space in the web app first" else "Multiple personal Library Spaces found" }

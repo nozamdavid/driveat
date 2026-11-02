@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { verifySha256Cid } from "./cid.js";
-import { createDpopProof, createSessionToken, sha256, verifySessionToken } from "./jose.js";
+import { createSessionToken, sha256, verifySessionToken } from "./jose.js";
 import { encodeMediaBatch } from "./media-batch.js";
 import { parseSpace, resolveService } from "./resolver.js";
 
@@ -13,17 +13,6 @@ describe("gateway security primitives", () => {
     const token = await createSessionToken(claims, "a sufficiently long test secret");
     await expect(verifySessionToken(token, "a sufficiently long test secret", "test")).resolves.toEqual(claims);
     await expect(verifySessionToken(`${token}x`, "a sufficiently long test secret", "test")).resolves.toBeUndefined();
-  });
-
-  it("includes nonce and access-token hash in each DPoP proof", async () => {
-    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-    const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
-    const token = "space-credential";
-    const proof = await createDpopProof({ method: "GET", url: "https://pds.example/xrpc/getBlob?x=1", publicJwk, privateKey: pair.privateKey, accessToken: token, nonce: "server-nonce" });
-    const payload = decodePart(proof.split(".")[1]!);
-    expect(payload).toMatchObject({ htm: "GET", htu: "https://pds.example/xrpc/getBlob", nonce: "server-nonce" });
-    expect(payload.ath).toBe(base64url(await sha256(token)));
-    expect(typeof payload.jti).toBe("string");
   });
 
   it("resolves only the requested HTTPS DID service", async () => {
@@ -67,15 +56,6 @@ describe("gateway security primitives", () => {
     expect([...encoded.slice(4 + manifestLength)]).toEqual([1, 2, 3]);
   });
 });
-
-function decodePart(value: string): Record<string, unknown> {
-  const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
-  return JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="))) as Record<string, unknown>;
-}
-
-function base64url(value: Uint8Array): string {
-  return btoa(String.fromCharCode(...value)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
-}
 
 function encodeBase32(value: Uint8Array): string {
   const alphabet = "abcdefghijklmnopqrstuvwxyz234567";

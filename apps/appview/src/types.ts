@@ -28,5 +28,5 @@ export interface CredentialState {
   credential: string;
   expiresAt: number;
   privateJwk: JsonWebKey;
-  publicJwk: JsonWebKey;
+  credentialKid: string;
 }

@@ -17,7 +17,7 @@ describe("discoverPersonalLibrarySpace", () => {
     await expect(discoverPersonalLibrarySpace({ listSpaces }, spaceType, ownerDid)).resolves.toEqual({
       status: "missing",
     });
-    expect(listSpaces).toHaveBeenCalledWith({ type: spaceType, did: ownerDid, limit: 100 });
+    expect(listSpaces).toHaveBeenCalledWith({ spaceType, did: ownerDid, limit: 100 });
   });
 
   it("follows cursors and returns the one matching Space", async () => {
@@ -62,10 +62,9 @@ describe("createPersonalLibrarySpace", () => {
       uri: "at://did:example:alice/library",
     });
     expect(createSpace).toHaveBeenCalledWith({
-      type: spaceType,
+      spaceType,
       skey: PERSONAL_LIBRARY_SPACE_KEY,
-      policy: { $type: "com.atproto.simplespace.defs#memberListPolicy" },
-      appAccess: { $type: "com.atproto.simplespace.defs#open" },
+      policy: { $type: "com.atproto.personalspace.policy" },
     });
   });
 

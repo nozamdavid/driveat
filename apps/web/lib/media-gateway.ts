@@ -75,10 +75,37 @@ export async function connectMediaGateway(input: Readonly<{
     body: JSON.stringify({ space: input.space, repo: input.repo, delegationToken }),
   });
   const result = await responseJson<{ token?: string; expiresAt?: string; error?: string }>(response);
-  if (!response.ok || !result.token || !result.expiresAt) {
+  if (!response.ok || !result.token || !result.expiresAt ||
+      !Number.isFinite(Date.parse(result.expiresAt)) || Date.parse(result.expiresAt) <= Date.now()) {
     throw new Error(`Media gateway connection failed${result.error ? `: ${result.error}` : ` with HTTP ${response.status}`}.`);
   }
   return { baseUrl: input.baseUrl, token: result.token, expiresAt: result.expiresAt, repo: input.repo, space: input.space };
+}
+
+/** Renew before expiry, obtaining a fresh single-use delegation token each time. */
+export function maintainMediaGatewayAccess(
+  connect: () => Promise<MediaGatewayAccess>,
+  callbacks: Readonly<{
+    onAccess: (access: MediaGatewayAccess) => void;
+    onError: (error: unknown) => void;
+  }>,
+): () => void {
+  let active = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const renew = async () => {
+    try {
+      const access = await connect();
+      if (!active) return;
+      callbacks.onAccess(access);
+      timer = setTimeout(() => void renew(), Math.max(1000, Date.parse(access.expiresAt) - Date.now() - 30_000));
+    } catch (error) {
+      if (!active) return;
+      callbacks.onError(error);
+      timer = setTimeout(() => void renew(), 15_000);
+    }
+  };
+  void renew();
+  return () => { active = false; clearTimeout(timer); };
 }
 
 export async function fetchGatewayBlob(

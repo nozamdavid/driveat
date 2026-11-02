@@ -2,8 +2,7 @@ import { assertNsid } from "./internal-nsid.js";
 
 export const PERSONAL_LIBRARY_SPACE_KEY = "library";
 
-const MEMBER_LIST_POLICY_TYPE = "com.atproto.simplespace.defs#memberListPolicy";
-const OPEN_APP_ACCESS_TYPE = "com.atproto.simplespace.defs#open";
+const PERSONAL_SPACE_POLICY_TYPE = "com.atproto.personalspace.policy";
 
 export type SpaceReference = Readonly<{ uri: string }>;
 
@@ -23,13 +22,12 @@ type CreateSpaceResponse = Readonly<{ data: Readonly<{ uri: string }> }>;
 
 export type PersonalSpaceApi = Readonly<{
   listSpaces: (
-    params: Readonly<{ type: string; did: string; limit: number; cursor?: string }>,
+    params: Readonly<{ spaceType: string; did: string; limit: number; cursor?: string }>,
   ) => Promise<ListSpacesResponse>;
   createSpace: (input: Readonly<{
-    type: string;
+    spaceType: string;
     skey: string;
-    policy: Readonly<{ $type: typeof MEMBER_LIST_POLICY_TYPE }>;
-    appAccess: Readonly<{ $type: typeof OPEN_APP_ACCESS_TYPE }>;
+    policy: Readonly<{ $type: typeof PERSONAL_SPACE_POLICY_TYPE }>;
   }>) => Promise<CreateSpaceResponse>;
 }>;
 
@@ -48,7 +46,7 @@ export async function discoverPersonalLibrarySpace(
 
   for (let page = 0; page < MAX_DISCOVERY_PAGES; page += 1) {
     const response = await api.listSpaces({
-      type: spaceType,
+      spaceType,
       did: ownerDid,
       limit: PAGE_SIZE,
       ...(cursor ? { cursor } : {}),
@@ -77,10 +75,9 @@ export async function createPersonalLibrarySpace(
   assertNsid(spaceType, "personal Space type NSID");
 
   const response = await api.createSpace({
-    type: spaceType,
+    spaceType,
     skey: PERSONAL_LIBRARY_SPACE_KEY,
-    policy: { $type: MEMBER_LIST_POLICY_TYPE },
-    appAccess: { $type: OPEN_APP_ACCESS_TYPE },
+    policy: { $type: PERSONAL_SPACE_POLICY_TYPE },
   });
 
   return { uri: response.data.uri };

@@ -25,3 +25,7 @@ minimumReleaseAgeExclude:
   - '@cloudflare/workers-types@5.20260826.1'
   - miniflare@5.20260825.0-alpha
   - wrangler@4.126.0
+# These alpha ranges otherwise select broken 0.0.0 releases with workspace: dependencies.
+overrides:
+  '@atproto/lex-data@^0.0.0-spaces-alpha-20261029171913': 0.0.0-spaces-alpha-20261029171913
+  '@atproto/lex-json@^0.0.0-spaces-alpha-20261029171913': 0.0.0-spaces-alpha-20261029171913

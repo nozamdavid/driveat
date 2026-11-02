@@ -10,7 +10,9 @@
     "test": "vitest run --exclude 'dist/**'",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {},
+  "dependencies": {
+    "multiformats": "13.4.1"
+  },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260826.1",
     "wrangler": "4.126.0"

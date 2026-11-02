@@ -23,54 +23,6 @@ export async function sha256(value: string | Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes).buffer));
 }
 
-export async function createDpopProof(input: {
-  method: string;
-  url: string;
-  publicJwk: JsonWebKey;
-  privateKey: CryptoKey;
-  accessToken?: string;
-  nonce?: string;
-}): Promise<string> {
-  const header = encodedJson({ typ: "dpop+jwt", alg: "ES256", jwk: input.publicJwk });
-  const payload = encodedJson({
-    htm: input.method.toUpperCase(), htu: normalizeHtu(input.url),
-    iat: Math.floor(Date.now() / 1000), jti: crypto.randomUUID(),
-    ...(input.accessToken === undefined ? {} : { ath: base64url(await sha256(input.accessToken)) }),
-    ...(input.nonce === undefined ? {} : { nonce: input.nonce }),
-  });
-  const signingInput = `${header}.${payload}`;
-  const signature = new Uint8Array(await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" }, input.privateKey, encoder.encode(signingInput),
-  ));
-  return `${signingInput}.${base64url(derToJose(signature))}`;
-}
-
-// RFC 9449 section 4.2 excludes query and fragment from the htu claim.
-// The permissioned-data alpha verifier applies this same normalization.
-function normalizeHtu(value: string): string {
-  const url = new URL(value);
-  return `${url.origin}${url.pathname}`;
-}
-
-function derToJose(signature: Uint8Array): Uint8Array {
-  if (signature.length === 64) return signature;
-  if (signature[0] !== 0x30) throw new Error("unsupported ECDSA signature encoding");
-  let offset = signature[1] === 0x81 ? 3 : 2;
-  if (signature[offset++] !== 0x02) throw new Error("invalid ECDSA signature");
-  const rLength = signature[offset++];
-  if (rLength === undefined) throw new Error("invalid ECDSA signature");
-  const r = signature.slice(offset, offset + rLength);
-  offset += rLength;
-  if (signature[offset++] !== 0x02) throw new Error("invalid ECDSA signature");
-  const sLength = signature[offset++];
-  if (sLength === undefined) throw new Error("invalid ECDSA signature");
-  const s = signature.slice(offset, offset + sLength);
-  const output = new Uint8Array(64);
-  output.set(r.slice(Math.max(0, r.length - 32)), 32 - Math.min(32, r.length));
-  output.set(s.slice(Math.max(0, s.length - 32)), 64 - Math.min(32, s.length));
-  return output;
-}
-
 export async function createSessionToken(claims: SessionClaims, secret: string): Promise<string> {
   const header = encodedJson({ alg: "HS256", typ: "JWT" });
   const payload = encodedJson(claims);

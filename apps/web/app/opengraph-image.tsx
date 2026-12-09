@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 
+export const dynamic = "force-static";
 export const alt = "AT Storage — Your files. Your account.";
 export const size = {
   width: 1200,
